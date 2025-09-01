@@ -1,0 +1,18 @@
+Estratégia proposta para resolver conflito: "Edit feito offline" vs "Delete feito online (na nuvem antes de sincronizar)"
+
+1) Metadata: cada registro da despesa terá, no futuro, campos meta como last_modified (timestamp) e tombstone (boolean) para deletions. Aqui documentamos a estratégia:
+
+2) Regras de resolução (server como fonte de verdade preferencial):
+   - Se um registro foi editado localmente e, no servidor, existe um tombstone (foi deletado), então aplicar a política "deleted wins" (excluir localmente). Aplicação: ao sincronizar, servidor informa que o registro foi deletado; cliente elimina localmente e notifica o usuário que a edição foi perdida.
+   - Alternativa (mais amigável): "merge with user decision" — sinalizar conflito ao usuário e oferecer opções: (a) restaurar e re-criar a despesa com nova id (aplica edição), (b) manter exclusão. Isso oferece melhor UX, porém exige UI adicional e complexidade.
+   - Para evitar perdas silentes, registrar um log de operações locais (operation queue) com timestamps e IDs de transação; ao sincronizar, enviar operações em ordem e aplicar regras de conflito do servidor.
+
+3) Prós e contras:
+   - Deleted-wins (simples):
+     - Prós: implementação simples, evita divergências; consistente com lógica de remoção.
+     - Contras: pode frustrar usuário que editou algo offline e perdeu alteração sem escolha.
+   - Merge with user decision (interativo):
+     - Prós: melhor UX, usuário decide.
+     - Contras: maior complexidade, necessidade de UI de conflito e armazenamento de operações conflitantes.
+
+Escolha recomendada para MVP: começar com deleted-wins + notificação ao usuário informando que a edição não pôde ser aplicada porque a despesa foi deletada na nuvem. Em seguida, evoluir para fluxo interativo se feedback dos usuários indicar necessidade.
